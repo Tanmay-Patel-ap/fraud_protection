@@ -1,7 +1,9 @@
 pandas
 numpy
 scikit-learn
+fastapi
+uvicorn
+pydantic
+pytest
+httpx
 matplotlib
-seaborn
-imbalanced-learn
-xgboost

@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Unified Fraud Detector</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --input-bg: #0b1220;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --low: #22c55e;
+      --medium: #f59e0b;
+      --high: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+    .container { max-width: 860px; margin: 0 auto; display: grid; gap: 16px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    h1 { margin: 0 0 6px; font-size: 1.5rem; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 0.9rem; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      background: var(--input-bg);
+      padding: 18px;
+      text-align: center;
+      margin-bottom: 12px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .drop-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .drop-title { font-weight: 600; font-size: 0.95rem; }
+    .drop-hint { color: var(--muted); font-size: 0.82rem; margin-top: 4px; }
+    .file-pill {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      font-size: 0.8rem;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    textarea, button {
+      font: inherit;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+      color: var(--text);
+    }
+    textarea {
+      width: 100%;
+      min-height: 155px;
+      padding: 12px;
+      font-size: 0.95rem;
+      line-height: 1.45;
+      resize: vertical;
+    }
+    button { padding: 8px 14px; cursor: pointer; background: #273449; font-size: 0.88rem; }
+    button:hover { opacity: 0.92; }
+    button.primary { background: var(--accent); color: #082f49; border-color: transparent; font-weight: 700; padding: 10px 18px; }
+    .badge { padding: 5px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; text-transform: uppercase; }
+    .badge.low { background: rgba(34, 197, 94, 0.2); color: var(--low); }
+    .badge.medium { background: rgba(245, 158, 11, 0.2); color: var(--medium); }
+    .badge.high { background: rgba(239, 68, 68, 0.2); color: var(--high); }
+    .bar-row { display: grid; gap: 6px; margin-top: 10px; }
+    .type-item { display: grid; grid-template-columns: 165px 1fr 56px; gap: 10px; align-items: center; font-size: 0.86rem; }
+    .bar-bg { width: 100%; height: 10px; border-radius: 999px; background: var(--input-bg); overflow: hidden; }
+    .bar-fill { height: 100%; width: 0%; transition: width 0.25s; background: var(--accent); }
+    .reasons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .reason {
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+    }
+    .reason.pos { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+    .reason.neg { border-color: rgba(34, 197, 94, 0.5); color: #86efac; }
+    .hl-box {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+      font-size: 0.94rem;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    mark.hl-pos { background: rgba(239, 68, 68, 0.28); color: #fecaca; padding: 1px 4px; border-radius: 4px; }
+    mark.hl-neg { background: rgba(34, 197, 94, 0.24); color: #bbf7d0; padding: 1px 4px; border-radius: 4px; }
+    details { margin-top: 12px; }
+    summary { cursor: pointer; color: var(--muted); font-size: 0.86rem; }
+    pre.hint-code {
+      margin: 8px 0 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.8rem;
+      overflow-x: auto;
+      color: #cbd5e1;
+    }
+    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+    .metric { background: var(--input-bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+    .metric .label { font-size: 0.72rem; color: var(--muted); }
+    .metric .value { font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
+    .table-wrap { max-height: 360px; overflow-y: auto; margin-top: 12px; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: var(--input-bg); color: var(--muted); position: sticky; top: 0; }
+    .error { color: #fca5a5; margin-top: 8px; font-size: 0.9rem; }
+    .meta { margin-top: 10px; font-size: 0.8rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Unified Fraud Detector</h1>
+      <p class="subtitle">Drop a file or paste any email, SMS, message, or JSON record. The model automatically detects fraud, identifies the most likely type, and reports its confidence.</p>
+    </div>
+
+    <div class="card">
+      <div id="dropZone" class="drop-zone">
+        <div class="drop-title">Drag &amp; drop a file here, or click to choose</div>
+        <div class="drop-hint">Supported: .csv, .json, .txt, .md, .doc, .docx (max 10 MB; batch CSV/JSON analyzes up to 100 rows)</div>
+        <div id="filePill" class="file-pill" hidden></div>
+        <input id="fileInput" type="file" accept=".csv,.json,.txt,.md,.doc,.docx" hidden>
+      </div>
+
+      <textarea id="inputBox" placeholder="Or paste any email, SMS, message, or JSON record here..."></textarea>
+      <div class="row" style="margin-top: 12px;">
+        <button id="analyzeBtn" class="primary" type="button">Analyze</button>
+        <button id="clearBtn" type="button">Clear</button>
+      </div>
+
+      <details>
+        <summary>Expected JSON / CSV format</summary>
+        <pre class="hint-code">Text CSV column: text, message, email text, body, v2, or content
+
+Transaction / claim JSON (omit "domain" — inferred automatically):
+{
+  "cat_1": "card",
+  "cat_2": "card",
+  "amount": 4.5,
+  "time_sec": 10.2,
+  "age": 0,
+  "V1": 0.0, "...": "...", "V28": 0.0
+}
+Note: amount and time_sec use log1p(value) for card and ecommerce; raw Year for insurance.</pre>
+      </details>
+
+      <div id="errorBox" class="error"></div>
+    </div>
+
+    <div id="resultCard" class="card" hidden>
+      <div class="row" style="justify-content: space-between;">
+        <div>
+          <div class="subtitle">Model Verdict</div>
+          <div id="verdictText" style="font-size: 2rem; font-weight: 800;">-</div>
+        </div>
+        <div class="row">
+          <span id="verdictBadge" class="badge">-</span>
+          <span id="riskBadge" class="badge">-</span>
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric">
+          <div class="label">Verdict Confidence</div>
+          <div class="value" id="confidenceVal">-</div>
+        </div>
+        <div class="metric">
+          <div class="label">Fraud Probability</div>
+          <div class="value" id="fraudProbVal">-</div>
+        </div>
+        <div class="metric">
+          <div class="label" id="typeLabel">Predicted Fraud Type</div>
+          <div class="value" id="typeVal">-</div>
+        </div>
+        <div class="metric">
+          <div class="label">Type Confidence</div>
+          <div class="value" id="typeConfVal">-</div>
+        </div>
+      </div>
+
+      <div style="margin-top: 14px;">
+        <div class="subtitle">Fraud-Type Confidence Breakdown</div>
+        <div id="typeBars" class="bar-row"></div>
+      </div>
+
+      <div id="highlightWrap" style="margin-top: 14px;" hidden>
+        <div class="subtitle">Highlighted Message</div>
+        <div id="highlightBox" class="hl-box"></div>
+      </div>
+
+      <div style="margin-top: 14px;">
+        <div class="subtitle">Top Drivers (red = fraud signal, green = safe signal)</div>
+        <div id="reasonsBox" class="reasons"></div>
+      </div>
+
+      <div id="metaLine" class="meta"></div>
+    </div>
+
+    <div id="batchCard" class="card" hidden>
+      <div class="row" style="justify-content: space-between;">
+        <div class="subtitle" id="batchTitle">Batch Analysis</div>
+        <button id="downloadCsvBtn" type="button">Download CSV</button>
+      </div>
+      <div class="metrics-grid" id="batchStats"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Row</th>
+              <th>Verdict</th>
+              <th>Confidence</th>
+              <th>Fraud Prob</th>
+              <th>Closest Type</th>
+              <th>Type Conf</th>
+            </tr>
+          </thead>
+          <tbody id="batchBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const dropZone = document.getElementById("dropZone");
+    const fileInput = document.getElementById("fileInput");
+    const filePill = document.getElementById("filePill");
+    const inputBox = document.getElementById("inputBox");
+    const errorBox = document.getElementById("errorBox");
+    const resultCard = document.getElementById("resultCard");
+    const batchCard = document.getElementById("batchCard");
+    const highlightWrap = document.getElementById("highlightWrap");
+    const highlightBox = document.getElementById("highlightBox");
+    let selectedFile = null;
+    let lastBatchPayload = null;
+
+    function prettyType(raw) {
+      if (!raw || raw === "none") return "None (Safe)";
+      return raw.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function escapeRegex(str) {
+      return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+
+    function buildHighlightedHtml(sourceText, reasons) {
+      if (!reasons.length) return escapeHtml(sourceText);
+      const classByTerm = {};
+      reasons.forEach((r) => {
+        classByTerm[r.feature.toLowerCase()] = r.contribution >= 0 ? "hl-pos" : "hl-neg";
+      });
+      const terms = [...reasons]
+        .sort((a, b) => b.feature.length - a.feature.length)
+        .map((r) => escapeRegex(r.feature));
+      const pattern = new RegExp(`\\b(${terms.join("|")})\\b`, "gi");
+      let out = "";
+      let lastIndex = 0;
+      for (const match of sourceText.matchAll(pattern)) {
+        const start = match.index;
+        const word = match[0];
+        out += escapeHtml(sourceText.slice(lastIndex, start));
+        const cls = classByTerm[word.toLowerCase()] || "hl-pos";
+        out += `<mark class="${cls}">${escapeHtml(word)}</mark>`;
+        lastIndex = start + word.length;
+      }
+      out += escapeHtml(sourceText.slice(lastIndex));
+      return out;
+    }
+
+    function setFile(file) {
+      selectedFile = file;
+      errorBox.textContent = "";
+      if (file) {
+        filePill.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+        filePill.hidden = false;
+      } else {
+        filePill.hidden = true;
+        fileInput.value = "";
+      }
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const raw = String(reader.result || "");
+          resolve(raw.includes(",") ? raw.split(",")[1] : raw);
+        };
+        reader.onerror = () => reject(new Error("Failed to read file."));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderSingle(data, rawText) {
+      batchCard.hidden = true;
+      document.getElementById("verdictText").textContent = data.verdict;
+      const verdictBadge = document.getElementById("verdictBadge");
+      verdictBadge.textContent = data.is_fraud ? "Flagged" : "Clean";
+      verdictBadge.className = `badge ${data.is_fraud ? "high" : "low"}`;
+      const riskBadge = document.getElementById("riskBadge");
+      riskBadge.textContent = `${data.risk_level} risk`;
+      riskBadge.className = `badge ${data.risk_level}`;
+
+      document.getElementById("confidenceVal").textContent = `${(data.confidence * 100).toFixed(1)}%`;
+      document.getElementById("fraudProbVal").textContent = `${(data.fraud_probability * 100).toFixed(1)}%`;
+      document.getElementById("typeLabel").textContent = data.is_fraud ? "Predicted Fraud Type" : "Closest Category";
+      document.getElementById("typeVal").textContent = prettyType(data.closest_type);
+      document.getElementById("typeConfVal").textContent = `${(data.fraud_type_confidence * 100).toFixed(1)}%`;
+
+      const colors = ["#ef4444", "#f59e0b", "#38bdf8"];
+      const entries = Object.entries(data.type_breakdown).sort((a, b) => b[1] - a[1]);
+      document.getElementById("typeBars").innerHTML = entries
+        .map(([cls, val], idx) => {
+          const pct = (val * 100).toFixed(1);
+          return `<div class="type-item"><span>${prettyType(cls)}</span><div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${colors[idx % colors.length]}"></div></div><span>${pct}%</span></div>`;
+        })
+        .join("");
+
+      const reasons = data.top_reasons || [];
+      if (rawText && data.dim_reduction.startsWith("TruncatedSVD") && reasons.length) {
+        highlightBox.innerHTML = buildHighlightedHtml(rawText, reasons);
+        highlightWrap.hidden = false;
+      } else {
+        highlightWrap.hidden = true;
+      }
+
+      document.getElementById("reasonsBox").innerHTML = reasons.length
+        ? reasons.map((r) => {
+            const sign = r.contribution >= 0 ? "+" : "";
+            const cls = r.contribution >= 0 ? "pos" : "neg";
+            return `<span class="reason ${cls}">${r.feature}: ${sign}${r.contribution.toFixed(4)}</span>`;
+          }).join("")
+        : `<span class="subtitle">No strong known signals matched.</span>`;
+
+      document.getElementById("metaLine").textContent = `Threshold: ${data.threshold.toFixed(4)} | ${data.dim_reduction}`;
+      resultCard.hidden = false;
+    }
+
+    function renderBatch(payload) {
+      resultCard.hidden = true;
+      lastBatchPayload = payload;
+      const suffix = payload.truncated ? " (showing first 100 rows)" : "";
+      document.getElementById("batchTitle").textContent = `Batch Results — ${payload.filename}${suffix}`;
+      document.getElementById("batchStats").innerHTML = [
+        ["Rows Analyzed", payload.total],
+        ["Flagged Fraud", payload.fraud_count],
+        ["Safe", payload.safe_count],
+      ].map(([k, v]) => `<div class="metric"><div class="label">${k}</div><div class="value">${v}</div></div>`).join("");
+
+      document.getElementById("batchBody").innerHTML = payload.results
+        .map((r) => {
+          const cls = r.is_fraud ? "high" : "low";
+          return `<tr>
+            <td>${r.row}</td>
+            <td><span class="badge ${cls}">${r.verdict}</span></td>
+            <td>${(r.confidence * 100).toFixed(1)}%</td>
+            <td>${(r.fraud_probability * 100).toFixed(1)}%</td>
+            <td>${prettyType(r.closest_type)}</td>
+            <td>${(r.fraud_type_confidence * 100).toFixed(1)}%</td>
+          </tr>`;
+        })
+        .join("");
+      batchCard.hidden = false;
+    }
+
+    function downloadBatchCsv() {
+      if (!lastBatchPayload || !lastBatchPayload.results) return;
+      const header = "row,verdict,confidence,fraud_probability,closest_type,type_confidence";
+      const lines = lastBatchPayload.results.map((r) =>
+        [
+          r.row,
+          r.verdict,
+          r.confidence.toFixed(5),
+          r.fraud_probability.toFixed(5),
+          r.closest_type,
+          r.fraud_type_confidence.toFixed(5),
+        ].join(",")
+      );
+      const blob = new Blob([[header, ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "fraud_results.csv";
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById("downloadCsvBtn").addEventListener("click", downloadBatchCsv);
+
+    dropZone.addEventListener("click", () => fileInput.click());
+    dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropZone.classList.add("dragover");
+    });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length) setFile(fileInput.files[0]);
+    });
+    inputBox.addEventListener("input", () => {
+      if (selectedFile) setFile(null);
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      inputBox.value = "";
+      setFile(null);
+      errorBox.textContent = "";
+      resultCard.hidden = true;
+      batchCard.hidden = true;
+      lastBatchPayload = null;
+    });
+
+    document.getElementById("analyzeBtn").addEventListener("click", async () => {
+      errorBox.textContent = "";
+      if (selectedFile) {
+        let content_base64;
+        try {
+          content_base64 = await fileToBase64(selectedFile);
+        } catch (err) {
+          errorBox.textContent = err.message;
+          return;
+        }
+        const resp = await fetch("/analyze/file", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filename: selectedFile.name, content_base64 }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          errorBox.textContent = data.detail || "File analysis failed.";
+          return;
+        }
+        if (data.mode === "batch") {
+          renderBatch(data);
+        } else {
+          const isPlainText = /\.(txt|md)$/i.test(selectedFile.name);
+          const previewText = isPlainText ? await selectedFile.text() : "";
+          renderSingle(data.result, previewText);
+        }
+        return;
+      }
+
+      const raw = inputBox.value.trim();
+      if (!raw) {
+        errorBox.textContent = "Drop a file or paste a message / JSON record first.";
+        return;
+      }
+      const resp = await fetch("/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input: raw }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        errorBox.textContent = data.detail || "Analysis failed.";
+        return;
+      }
+      renderSingle(data, raw);
+    });
+  </script>
+</body>
+</html>
